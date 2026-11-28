@@ -9,7 +9,7 @@ import 'package:enfr/services/model_preference_service.dart';
 import 'package:enfr/services/text_to_speech_service.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
-import 'package:mistralai_client_dart/mistralai_client_dart.dart';
+import 'package:mistralai_dart/mistralai_dart.dart';
 
 /// What the Ask page does with the text input: which prompt template (if any)
 /// wraps it before it is sent.
@@ -240,60 +240,72 @@ class _AskChatPageState extends State<AskChatPage> {
   Stream<String> _askChat(String content) async* {
     final key = await ApiKeyService.loadKey() ?? '';
     final model = await ModelPreferenceService.loadModel();
-    final client = MistralAIClient(apiKey: key);
+    final client = MistralClient.withApiKey(key);
 
     final promptTemplate = _mode.promptTemplate;
 
     var request = ChatCompletionRequest(
       model: model,
       temperature: 0,
+      reasoningEffort: ModelPreferenceService.reasoningEffortFor(model),
       messages: [
-        UserMessage(
-          content: UserMessageContent.string(
-            promptTemplate == null
-                ? content
-                : promptTemplate.replaceFirst(
-                    kTranslatePromptInputPlaceholder, content),
-          ),
+        ChatMessage.user(
+          promptTemplate == null
+              ? content
+              : promptTemplate.replaceFirst(
+                  kTranslatePromptInputPlaceholder, content),
         ),
       ],
     );
 
-    final stream = client.chatStream(request: request);
-    await for (final completionChunk in stream) {
-      final chatMessage = completionChunk.choices[0].delta.content;
-      print(chatMessage);
-      yield chatMessage ?? ""; // or not yield...
-      await Future.delayed(Duration(milliseconds: 100));
-      // if (chatMessage != null) {
-      //   print(chatMessage);
-      // }
+    try {
+      final stream = client.chat.createStream(request: request);
+      await for (final completionChunk in stream) {
+        final chatMessage = completionChunk.text;
+        // Thinking chunks have no text; skip them so they add no delay.
+        if (chatMessage == null) continue;
+        print(chatMessage);
+        yield chatMessage;
+        await Future.delayed(Duration(milliseconds: 100));
+        // if (chatMessage != null) {
+        //   print(chatMessage);
+        // }
+      }
+    } finally {
+      client.close();
     }
   }
 
   Stream<String> _askChatExplain(String content) async* {
     final key = await ApiKeyService.loadKey() ?? '';
     final model = await ModelPreferenceService.loadModel();
-    final client = MistralAIClient(apiKey: key);
+    final client = MistralClient.withApiKey(key);
 
     var request = ChatCompletionRequest(
       model: model,
       temperature: 0,
+      reasoningEffort: ModelPreferenceService.reasoningEffortFor(model),
       messages: [
-        SystemMessage(content: Content.string(PromptRepository.explainPrompt)),
-        UserMessage(content: UserMessageContent.string(content)),
+        ChatMessage.system(PromptRepository.explainPrompt),
+        ChatMessage.user(content),
       ],
     );
 
-    final stream = client.chatStream(request: request);
-    await for (final completionChunk in stream) {
-      final chatMessage = completionChunk.choices[0].delta.content;
-      print(chatMessage);
-      yield chatMessage ?? ""; // or not yield...
-      await Future.delayed(Duration(milliseconds: 100));
-      // if (chatMessage != null) {
-      //   print(chatMessage);
-      // }
+    try {
+      final stream = client.chat.createStream(request: request);
+      await for (final completionChunk in stream) {
+        final chatMessage = completionChunk.text;
+        // Thinking chunks have no text; skip them so they add no delay.
+        if (chatMessage == null) continue;
+        print(chatMessage);
+        yield chatMessage;
+        await Future.delayed(Duration(milliseconds: 100));
+        // if (chatMessage != null) {
+        //   print(chatMessage);
+        // }
+      }
+    } finally {
+      client.close();
     }
   }
 

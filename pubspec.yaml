@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.6.0
+  sdk: ^3.12.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -34,12 +34,14 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  mistralai_client_dart: ^1.1.0
+  # Fork with a fix for list content in streamed replies. Return to pub.dev
+  # once it is released upstream.
+  mistralai_dart: ^9.0.0
   gpt_markdown: ^1.0.20
   flutter_math_fork: 0.7.4 # See isse https://github.com/Infinitix-LLC/gpt_markdown/issues/62
   collection: ^1.19.1
   flutter_secure_storage: ^11.0.0
-  http: ^1.4.0
+  http: ^1.6.0
   web: ^1.1.1
   url_launcher: ^6.3.3
 

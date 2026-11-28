@@ -28,7 +28,7 @@ release on its own. To upgrade, change that one file and regenerate
 ## Running locally
 
 ```bash
-fvm flutter run -d chrome
+fvm flutter run -d chrome --dart-define-from-file=dev_keys.json
 ```
 
 ## Release build
