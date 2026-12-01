@@ -34,8 +34,6 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  # Fork with a fix for list content in streamed replies. Return to pub.dev
-  # once it is released upstream.
   mistralai_dart: ^9.0.0
   gpt_markdown: ^1.0.20
   flutter_math_fork: 0.7.4 # See isse https://github.com/Infinitix-LLC/gpt_markdown/issues/62
