@@ -35,8 +35,8 @@ class TranslateButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'Translate',
-      icon: const Icon(Icons.translate),
+      tooltip: 'Share to translate',
+      icon: const Icon(Icons.share),
       iconSize: 18,
       visualDensity: VisualDensity.compact,
       onPressed: _translate,

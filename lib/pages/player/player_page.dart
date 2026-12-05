@@ -328,7 +328,11 @@ class _PlayerPageState extends State<PlayerPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(_cues[i].text, style: style),
-                if (active) TranslateButton(text: _cues[i].text),
+                if (active)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TranslateButton(text: _cues[i].text),
+                  ),
               ],
             ),
           ),
