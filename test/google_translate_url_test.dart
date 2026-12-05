@@ -1,4 +1,4 @@
-import 'package:enfr/widgets/translate_button.dart';
+import 'package:enfr/services/google_translate_url.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

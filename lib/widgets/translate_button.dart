@@ -1,24 +1,14 @@
+import 'package:enfr/services/google_translate_url.dart';
+import 'package:enfr/services/text_share.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/link.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// Builds a Google Translate link that opens with [text] already filled in.
-Uri googleTranslateUrl(
-  String text, {
-  String from = 'fr',
-  String to = 'en',
-}) =>
-    Uri.https('translate.google.com', '/', {
-      'sl': from,
-      'tl': to,
-      'text': text,
-      'op': 'translate',
-    });
-
-/// A small icon button that opens [text] in Google Translate.
+/// A small icon button that sends [text] to Google Translate.
 ///
-/// It is a real link (an `<a>` on web) rather than a `launchUrl` call, so a
-/// tap on Android can hand off to the Google Translate app if it is installed
-/// and otherwise opens translate.google.com in a new tab.
+/// The Google Translate Android app ignores the text in a translate.google.com
+/// link and just opens empty, so on browsers that support it this uses the
+/// native share sheet instead (pick "Translate" and the text arrives filled
+/// in). Elsewhere it falls back to opening translate.google.com in a new tab.
 class TranslateButton extends StatelessWidget {
   const TranslateButton({
     super.key,
@@ -30,22 +20,26 @@ class TranslateButton extends StatelessWidget {
   /// The text to translate.
   final String text;
 
-  /// Source and target language codes.
+  /// Source and target language codes, used by the web fallback.
   final String from;
   final String to;
 
+  Future<void> _translate() async {
+    if (await shareText(text)) return;
+    await launchUrl(
+      googleTranslateUrl(text, from: from, to: to),
+      webOnlyWindowName: '_blank',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Link(
-      uri: googleTranslateUrl(text, from: from, to: to),
-      target: LinkTarget.blank,
-      builder: (context, followLink) => IconButton(
-        tooltip: 'Translate with Google Translate',
-        icon: const Icon(Icons.translate),
-        iconSize: 18,
-        visualDensity: VisualDensity.compact,
-        onPressed: followLink,
-      ),
+    return IconButton(
+      tooltip: 'Translate',
+      icon: const Icon(Icons.translate),
+      iconSize: 18,
+      visualDensity: VisualDensity.compact,
+      onPressed: _translate,
     );
   }
 }
