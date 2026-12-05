@@ -35,7 +35,7 @@ class CorrectionService {
         request: ChatCompletionRequest(
           model: model,
           temperature: 0,
-          reasoningEffort: ModelPreferenceService.reasoningEffortFor(model),
+          reasoningEffort: await ModelPreferenceService.reasoningEffortFor(model),
           messages: [ChatMessage.user(prompt)],
         ),
       );

@@ -26,6 +26,9 @@ class _SettingsPageState extends State<SettingsPage> {
   String? _selectedModel;
   bool _loadingModels = false;
 
+  ReasoningEffort? _selectedEffort; // null = Auto
+  bool _effortLoaded = false;
+
   final _elevenLabsController = TextEditingController();
   bool _elevenLabsObscure = true;
 
@@ -50,6 +53,14 @@ class _SettingsPageState extends State<SettingsPage> {
         setState(() {
           _selectedModel = model;
           if (!_models.contains(model)) _models = [model, ..._models];
+        });
+      }
+    });
+    ModelPreferenceService.loadReasoningEffort().then((effort) {
+      if (mounted) {
+        setState(() {
+          _selectedEffort = effort;
+          _effortLoaded = true;
         });
       }
     });
@@ -103,6 +114,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (_selectedModel != null) {
       await ModelPreferenceService.saveModel(_selectedModel!);
     }
+    await ModelPreferenceService.saveReasoningEffort(_selectedEffort);
     await ElevenLabsSettingsService.saveKey(_elevenLabsController.text.trim());
     if (_selectedVoice != null) {
       await ElevenLabsSettingsService.saveVoice(_selectedVoice!);
@@ -187,6 +199,32 @@ class _SettingsPageState extends State<SettingsPage> {
                   tooltip: 'Refresh models',
                 ),
               ],
+            ),
+            const SizedBox(height: 24),
+            const Text('Reasoning',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<ReasoningEffort?>(
+              // Rebuilt once the saved value has loaded, so it shows that
+              // value rather than the initial one.
+              key: ValueKey(_effortLoaded),
+              initialValue: _selectedEffort,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                helperText: 'Auto uses low for Mistral Large 4 and the '
+                    'model default otherwise. Not every model accepts every '
+                    'level (Small 4: none or high).',
+                helperMaxLines: 3,
+              ),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Auto')),
+                ...ModelPreferenceService.selectableEfforts.map((e) =>
+                    DropdownMenuItem(
+                        value: e,
+                        child: Text(e.value[0].toUpperCase() +
+                            e.value.substring(1)))),
+              ],
+              onChanged: (value) => setState(() => _selectedEffort = value),
             ),
             const SizedBox(height: 24),
             const Text('ElevenLabs API Key',

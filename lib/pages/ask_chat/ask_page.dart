@@ -247,7 +247,7 @@ class _AskChatPageState extends State<AskChatPage> {
     var request = ChatCompletionRequest(
       model: model,
       temperature: 0,
-      reasoningEffort: ModelPreferenceService.reasoningEffortFor(model),
+      reasoningEffort: await ModelPreferenceService.reasoningEffortFor(model),
       messages: [
         ChatMessage.user(
           promptTemplate == null
@@ -284,7 +284,7 @@ class _AskChatPageState extends State<AskChatPage> {
     var request = ChatCompletionRequest(
       model: model,
       temperature: 0,
-      reasoningEffort: ModelPreferenceService.reasoningEffortFor(model),
+      reasoningEffort: await ModelPreferenceService.reasoningEffortFor(model),
       messages: [
         ChatMessage.system(PromptRepository.explainPrompt),
         ChatMessage.user(content),
