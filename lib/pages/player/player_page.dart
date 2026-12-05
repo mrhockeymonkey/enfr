@@ -4,6 +4,7 @@ import 'package:enfr/services/media_player.dart';
 import 'package:enfr/services/sentence_navigator.dart';
 import 'package:enfr/services/subtitle_parser.dart';
 import 'package:enfr/pages/player/speed_sheet.dart';
+import 'package:enfr/widgets/copy_text_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -323,7 +324,17 @@ class _PlayerPageState extends State<PlayerPage>
           onTap: () => _seek(_cues[i].start),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Text(_cues[i].text, style: style),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_cues[i].text, style: style),
+                if (active)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: CopyTextButton(text: _cues[i].text),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
