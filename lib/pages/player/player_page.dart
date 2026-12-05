@@ -4,7 +4,7 @@ import 'package:enfr/services/media_player.dart';
 import 'package:enfr/services/sentence_navigator.dart';
 import 'package:enfr/services/subtitle_parser.dart';
 import 'package:enfr/pages/player/speed_sheet.dart';
-import 'package:enfr/widgets/translate_button.dart';
+import 'package:enfr/widgets/copy_text_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -331,7 +331,7 @@ class _PlayerPageState extends State<PlayerPage>
                 if (active)
                   Align(
                     alignment: Alignment.centerRight,
-                    child: TranslateButton(text: _cues[i].text),
+                    child: CopyTextButton(text: _cues[i].text),
                   ),
               ],
             ),
