@@ -6,12 +6,12 @@ import 'package:enfr/models/verb.dart';
 /// first, then the rest; each group is ordered most frequent first. An empty
 /// query returns [verbs] unchanged.
 List<Verb> searchVerbs(List<Verb> verbs, String query) {
-  final q = _fold(query.trim());
+  final q = foldForSearch(query.trim());
   if (q.isEmpty) return verbs;
   final prefix = <Verb>[];
   final contains = <Verb>[];
   for (final verb in verbs) {
-    final name = _fold(verb.infinitive);
+    final name = foldForSearch(verb.infinitive);
     if (_stripReflexive(name).startsWith(q) || name.startsWith(q)) {
       prefix.add(verb);
     } else if (name.contains(q)) {
@@ -36,7 +36,8 @@ const _accents = {
   '’': "'",
 };
 
-String _fold(String s) {
+/// Lower-cases [s] and strips French accents, for matching search queries.
+String foldForSearch(String s) {
   final lower = s.toLowerCase();
   final out = StringBuffer();
   for (final ch in lower.split('')) {
