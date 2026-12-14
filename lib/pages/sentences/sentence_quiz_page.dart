@@ -2,6 +2,7 @@ import 'package:enfr/data/lesson_repository.dart';
 import 'package:enfr/models/lesson.dart';
 import 'package:enfr/models/practice_sentence.dart';
 import 'package:enfr/pages/sentences/lesson_picker_page.dart';
+import 'package:enfr/pages/sentences/widgets/lesson_sheet.dart';
 import 'package:enfr/pages/sentences/widgets/sentence_card.dart';
 import 'package:enfr/services/correction_service.dart'
     show MissingApiKeyException;
@@ -73,6 +74,16 @@ class _SentenceQuizPageState extends State<SentenceQuizPage> {
     });
   }
 
+  void _showLesson() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => LessonSheet(lesson: _lesson!),
+    );
+  }
+
   Future<void> _changeLesson() async {
     final picked = await Navigator.push<Lesson>(
       context,
@@ -100,6 +111,15 @@ class _SentenceQuizPageState extends State<SentenceQuizPage> {
         title: const Text('Sentences'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
+          // Counts as part of the answer box, so that tapping it leaves the
+          // box focused and typing can carry on once the sheet is closed.
+          TextFieldTapRegion(
+            child: IconButton(
+              icon: const Icon(Icons.help_outline),
+              tooltip: 'Show lesson',
+              onPressed: lesson == null ? null : _showLesson,
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.swap_horiz),
             tooltip: 'Change lesson',
