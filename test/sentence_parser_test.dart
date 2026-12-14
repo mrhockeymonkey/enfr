@@ -18,6 +18,15 @@ void main() {
     expect(sentences.single.fr, 'Oui');
   });
 
+  test('removes markdown emphasis', () {
+    final sentences = parseSentences(
+        '{"sentences": [{"fr": "Il pleut, **ainsi** je reste.", '
+        '"en": "It rains, *so* I stay."}]}');
+
+    expect(sentences.single.fr, 'Il pleut, ainsi je reste.');
+    expect(sentences.single.en, 'It rains, so I stay.');
+  });
+
   test('throws when the reply has no usable sentences', () {
     for (final raw in ['', 'not json', '[]', '{"sentences": []}', '{}']) {
       expect(() => parseSentences(raw), throwsFormatException, reason: raw);

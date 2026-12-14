@@ -1,3 +1,7 @@
+---
+expressions: parce que, comme, puisque, étant donné que, du fait que, sous prétexte que, grâce à, à cause de, en raison de, étant donné, du fait de, car, en effet
+---
+
 # L'expression de la cause
 
 ## La cause peut être introduite par de nombreuses conjonctions

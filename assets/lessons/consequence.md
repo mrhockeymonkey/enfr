@@ -1,3 +1,7 @@
+---
+expressions: si bien que, tant et si bien que, de sorte que, si … que, tant … que, tant de … que, tellement … que, tellement de … que, alors, donc, c'est pourquoi, c'est pour cela que, c'est pour ça que, c'est la raison pour laquelle, par conséquent, en conséquence, aussi, ainsi
+---
+
 # L'expression de la conséquence
 
 ## La conséquence peut être introduite par des conjonctions

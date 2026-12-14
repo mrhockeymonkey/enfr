@@ -1,12 +1,6 @@
 import 'package:enfr/models/practice_sentence.dart';
 import 'package:flutter/material.dart';
 
-// TODO: the first sentence is nearly always "He stayed home because he was
-// tired". Every request to Mistral is identical, temperature is low (0.3), and
-// the replies follow the lesson's order, which starts with "parce que".
-// Possible fix, in sentence_generator_service.dart: add something random to
-// each request, such as a topic (travel, work, food).
-
 /// One English sentence and a box to type its French into.
 class SentenceCard extends StatefulWidget {
   final PracticeSentence sentence;
