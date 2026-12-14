@@ -390,6 +390,10 @@ class _AskChatPageState extends State<AskChatPage> {
                     onTap: () => Navigator.of(context).pushNamed("/verbs"),
                   ),
                   ListTile(
+                    title: Text("Sentences"),
+                    onTap: () => Navigator.of(context).pushNamed("/sentences"),
+                  ),
+                  ListTile(
                     title: Text("Journal"),
                     onTap: () => Navigator.of(context).pushNamed("/journal"),
                   ),

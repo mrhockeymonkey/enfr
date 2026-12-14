@@ -3,6 +3,7 @@ import 'package:enfr/models/verb_tense.dart';
 import 'package:enfr/pages/verbs/widgets/question_card.dart';
 import 'package:enfr/pages/verbs/widgets/verb_conjugation_sheet.dart';
 import 'package:enfr/services/conjugation_quiz.dart';
+import 'package:enfr/widgets/question_switcher.dart';
 import 'package:flutter/material.dart';
 
 class VerbQuizPage extends StatefulWidget {
@@ -70,21 +71,7 @@ class _VerbQuizPageState extends State<VerbQuizPage> {
   Widget _buildContent(BuildContext context) {
     final question = _question;
     if (question == null) return _buildFinished(context);
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      transitionBuilder: (child, animation) {
-        final incoming = child.key == ValueKey(question);
-        final slide = Tween<Offset>(
-          begin: Offset(incoming ? 1 : -1, 0),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(parent: animation, curve: Curves.easeOut),
-        );
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(position: slide, child: child),
-        );
-      },
+    return QuestionSwitcher(
       child: QuestionCard(
         key: ValueKey(question),
         question: question,
