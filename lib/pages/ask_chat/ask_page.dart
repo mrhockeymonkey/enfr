@@ -2,14 +2,11 @@ import 'package:enfr/chat_reply.dart';
 import 'package:enfr/constants/app_version.dart';
 import 'package:enfr/constants/prompts.dart';
 import 'package:enfr/data/prompt_repository.dart';
-import 'package:enfr/services/api_key_service.dart';
+import 'package:enfr/services/ai_settings_service.dart';
 import 'package:enfr/services/clip_player.dart';
-import 'package:enfr/services/eleven_labs_settings_service.dart';
-import 'package:enfr/services/model_preference_service.dart';
-import 'package:enfr/services/text_to_speech_service.dart';
+import 'package:enfr/services/open_router_client.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
-import 'package:mistralai_dart/mistralai_dart.dart';
 
 /// What the Ask page does with the text input: which prompt template (if any)
 /// wraps it before it is sent.
@@ -33,10 +30,10 @@ enum AskMode {
 
   /// The prompt template for this mode, or null to send the input as-is.
   String? get promptTemplate => switch (this) {
-        AskMode.translate => PromptRepository.translatePrompt,
-        AskMode.check => PromptRepository.checkPrompt,
-        AskMode.chat || AskMode.listen => null,
-      };
+    AskMode.translate => PromptRepository.translatePrompt,
+    AskMode.check => PromptRepository.checkPrompt,
+    AskMode.chat || AskMode.listen => null,
+  };
 }
 
 class AskChatPage extends StatefulWidget {
@@ -60,9 +57,9 @@ class _AskChatPageState extends State<AskChatPage> {
   AskMode _answerMode = AskMode.translate;
 
   /// Holds the last spoken clip so it can be replayed without calling
-  /// ElevenLabs again.
+  /// OpenRouter again.
   final _clipPlayer = ClipPlayer();
-  final _tts = TextToSpeechService();
+  final _openRouter = OpenRouterClient();
   String _listenText = "";
   bool _listenLoading = false;
   String? _listenError;
@@ -79,6 +76,7 @@ class _AskChatPageState extends State<AskChatPage> {
   void dispose() {
     _controller.dispose();
     _clipPlayer.dispose();
+    _openRouter.close();
     super.dispose();
   }
 
@@ -126,13 +124,7 @@ class _AskChatPageState extends State<AskChatPage> {
 
   Future<void> _submitQuestion(String content) async {
     if (_mode == AskMode.listen) return _submitListen(content);
-    final key = await ApiKeyService.loadKey();
-    if (!mounted) return;
-    if (key == null || key.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Add your Mistral API key in Settings first')));
-      return;
-    }
+    if (await _loadKeyOrPrompt() == null) return;
     setState(() {
       _answerMode = _mode;
       _answerStream = _askChat(content);
@@ -145,13 +137,8 @@ class _AskChatPageState extends State<AskChatPage> {
   Future<void> _submitListen(String content) async {
     final text = content.trim();
     if (text.isEmpty) return;
-    final key = await ElevenLabsSettingsService.loadKey();
-    if (!mounted) return;
-    if (key == null || key.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Add your ElevenLabs API key in Settings first')));
-      return;
-    }
+    final key = await _loadKeyOrPrompt();
+    if (key == null) return;
     _clipPlayer.clear();
     setState(() {
       _answerMode = AskMode.listen;
@@ -160,9 +147,14 @@ class _AskChatPageState extends State<AskChatPage> {
       _listenError = null;
     });
     try {
-      final voice = await ElevenLabsSettingsService.loadVoice();
-      final clip =
-          await _tts.synthesize(text: text, apiKey: key, voiceId: voice);
+      final model = await AiSettingsService.loadSpeechModel();
+      final voice = await AiSettingsService.loadVoice(model);
+      final clip = await _openRouter.speech(
+        apiKey: key,
+        model: model,
+        voice: voice,
+        text: text,
+      );
       // Ignore a reply that a newer submission has overtaken.
       if (!mounted || text != _listenText) return;
       _clipPlayer.load(clip);
@@ -197,8 +189,9 @@ class _AskChatPageState extends State<AskChatPage> {
           child: SelectableText(
             _listenText,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyLarge
-                ?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         if (_listenLoading)
@@ -226,86 +219,59 @@ class _AskChatPageState extends State<AskChatPage> {
     );
   }
 
-  Future<void> _submitExplain(String content) async {
-    final key = await ApiKeyService.loadKey();
-    if (!mounted) return;
+  /// The saved API key, or null (after saying so in a snackbar) if there is
+  /// none or the page has gone.
+  Future<String?> _loadKeyOrPrompt() async {
+    final key = await AiSettingsService.loadKey();
+    if (!mounted) return null;
     if (key == null || key.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Add your Mistral API key in Settings first')));
-      return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add your OpenRouter API key in Settings first'),
+        ),
+      );
+      return null;
     }
+    return key;
+  }
+
+  Future<void> _submitExplain(String content) async {
+    if (await _loadKeyOrPrompt() == null) return;
     setState(() => _explanationStream = _askChatExplain(content));
   }
 
-  Stream<String> _askChat(String content) async* {
-    final key = await ApiKeyService.loadKey() ?? '';
-    final model = await ModelPreferenceService.loadModel();
-    final client = MistralClient.withApiKey(key);
-
+  Stream<String> _askChat(String content) {
     final promptTemplate = _mode.promptTemplate;
-
-    var request = ChatCompletionRequest(
-      model: model,
-      temperature: 0,
-      reasoningEffort: await ModelPreferenceService.reasoningEffortFor(model),
-      messages: [
-        ChatMessage.user(
-          promptTemplate == null
-              ? content
-              : promptTemplate.replaceFirst(
-                  kTranslatePromptInputPlaceholder, content),
-        ),
-      ],
-    );
-
-    try {
-      final stream = client.chat.createStream(request: request);
-      await for (final completionChunk in stream) {
-        final chatMessage = completionChunk.text;
-        // Thinking chunks have no text; skip them so they add no delay.
-        if (chatMessage == null) continue;
-        print(chatMessage);
-        yield chatMessage;
-        await Future.delayed(Duration(milliseconds: 100));
-        // if (chatMessage != null) {
-        //   print(chatMessage);
-        // }
-      }
-    } finally {
-      client.close();
-    }
+    return _streamReply([
+      ChatMessage.user(
+        promptTemplate == null
+            ? content
+            : promptTemplate.replaceFirst(
+                kTranslatePromptInputPlaceholder,
+                content,
+              ),
+      ),
+    ]);
   }
 
-  Stream<String> _askChatExplain(String content) async* {
-    final key = await ApiKeyService.loadKey() ?? '';
-    final model = await ModelPreferenceService.loadModel();
-    final client = MistralClient.withApiKey(key);
+  Stream<String> _askChatExplain(String content) => _streamReply([
+    ChatMessage.system(PromptRepository.explainPrompt),
+    ChatMessage.user(content),
+  ]);
 
-    var request = ChatCompletionRequest(
+  /// Streams the text model's reply to [messages].
+  Stream<String> _streamReply(List<ChatMessage> messages) async* {
+    final key = await AiSettingsService.loadKey() ?? '';
+    final model = await AiSettingsService.loadTextModel();
+    final stream = _openRouter.chatStream(
+      apiKey: key,
       model: model,
       temperature: 0,
-      reasoningEffort: await ModelPreferenceService.reasoningEffortFor(model),
-      messages: [
-        ChatMessage.system(PromptRepository.explainPrompt),
-        ChatMessage.user(content),
-      ],
+      messages: messages,
     );
-
-    try {
-      final stream = client.chat.createStream(request: request);
-      await for (final completionChunk in stream) {
-        final chatMessage = completionChunk.text;
-        // Thinking chunks have no text; skip them so they add no delay.
-        if (chatMessage == null) continue;
-        print(chatMessage);
-        yield chatMessage;
-        await Future.delayed(Duration(milliseconds: 100));
-        // if (chatMessage != null) {
-        //   print(chatMessage);
-        // }
-      }
-    } finally {
-      client.close();
+    await for (final chunk in stream) {
+      yield chunk;
+      await Future.delayed(Duration(milliseconds: 100));
     }
   }
 
@@ -342,10 +308,9 @@ class _AskChatPageState extends State<AskChatPage> {
   /// A regular-weight markdown reply, with headings kept at body size rather
   /// than headline sizes. Used for explanations and check/chat answers.
   Widget _plainReply(Stream<String> reply) {
-    final heading = Theme.of(context)
-        .textTheme
-        .bodyLarge
-        ?.copyWith(fontWeight: FontWeight.bold);
+    final heading = Theme.of(
+      context,
+    ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold);
     return GptMarkdownTheme(
       gptThemeData: GptMarkdownThemeData(
         brightness: Theme.of(context).brightness,
@@ -448,8 +413,9 @@ class _AskChatPageState extends State<AskChatPage> {
                       },
                       child: ListView(
                         // Lets the end of the output scroll clear of the chip.
-                        padding:
-                            const EdgeInsets.only(bottom: _kChipFadeHeight),
+                        padding: const EdgeInsets.only(
+                          bottom: _kChipFadeHeight,
+                        ),
                         children: [
                           if (_answerMode == AskMode.listen)
                             _listenOutput()
@@ -457,12 +423,11 @@ class _AskChatPageState extends State<AskChatPage> {
                             Theme(
                               data: Theme.of(context).copyWith(
                                 textTheme: Theme.of(context).textTheme.copyWith(
-                                      bodyLarge: Theme.of(context)
-                                          .textTheme
-                                          .bodyLarge
-                                          ?.copyWith(
-                                              fontWeight: FontWeight.bold),
-                                    ),
+                                  bodyLarge: Theme.of(context)
+                                      .textTheme
+                                      .bodyLarge
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
                               ),
                               child: ChatReply(
                                 reply: _answerStream,
@@ -507,19 +472,18 @@ class _AskChatPageState extends State<AskChatPage> {
               TextField(
                 controller: _controller,
                 decoration: InputDecoration(
-                    hintText: switch (_mode) {
-                      AskMode.translate => "What do you want to say?",
-                      AskMode.check => "Que veux-tu vérifier?",
-                      AskMode.chat => "Ask anything",
-                      AskMode.listen => "Qu'est-ce que tu veux entendre ?",
-                    },
-                    border: OutlineInputBorder(
-                      borderRadius: _kInputRadius,
-                    ),
-                    suffixIcon: IconButton(
-                      onPressed: () => _controller.clear(),
-                      icon: Icon(Icons.clear),
-                    )),
+                  hintText: switch (_mode) {
+                    AskMode.translate => "What do you want to say?",
+                    AskMode.check => "Que veux-tu vérifier?",
+                    AskMode.chat => "Ask anything",
+                    AskMode.listen => "Qu'est-ce que tu veux entendre ?",
+                  },
+                  border: OutlineInputBorder(borderRadius: _kInputRadius),
+                  suffixIcon: IconButton(
+                    onPressed: () => _controller.clear(),
+                    icon: Icon(Icons.clear),
+                  ),
+                ),
                 onSubmitted: (value) => _submitQuestion(value),
               ),
             ],

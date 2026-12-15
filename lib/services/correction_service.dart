@@ -1,25 +1,17 @@
 import 'package:enfr/constants/prompts.dart';
 import 'package:enfr/data/prompt_repository.dart';
 import 'package:enfr/models/correction.dart';
-import 'package:enfr/services/api_key_service.dart';
+import 'package:enfr/services/ai_settings_service.dart';
 import 'package:enfr/services/correction_parser.dart';
-import 'package:enfr/services/model_preference_service.dart';
-import 'package:mistralai_dart/mistralai_dart.dart';
-
-class MissingApiKeyException implements Exception {
-  const MissingApiKeyException();
-}
+import 'package:enfr/services/open_router_client.dart';
 
 class CorrectionService {
   static Future<List<Correction>> checkEntry(
     String content, {
     List<Correction> previous = const [],
   }) async {
-    final key = await ApiKeyService.loadKey();
-    if (key == null || key.isEmpty) {
-      throw const MissingApiKeyException();
-    }
-    final model = await ModelPreferenceService.loadModel();
+    final key = await AiSettingsService.requireKey();
+    final model = await AiSettingsService.loadTextModel();
 
     final prompt = PromptRepository.correctionPrompt
         .replaceFirst(kCorrectionPromptEntryPlaceholder, content)
@@ -28,22 +20,19 @@ class CorrectionService {
           _renderPrevious(previous),
         );
 
-    final client = MistralClient.withApiKey(key);
-    final ChatCompletionResponse response;
+    final client = OpenRouterClient();
+    final String raw;
     try {
-      response = await client.chat.create(
-        request: ChatCompletionRequest(
-          model: model,
-          temperature: 0,
-          reasoningEffort: await ModelPreferenceService.reasoningEffortFor(model),
-          messages: [ChatMessage.user(prompt)],
-        ),
+      raw = await client.chat(
+        apiKey: key,
+        model: model,
+        temperature: 0,
+        messages: [ChatMessage.user(prompt)],
       );
     } finally {
       client.close();
     }
 
-    final raw = response.text ?? '';
     if (raw.isEmpty) return const [];
 
     return parseCorrections(raw);

@@ -1,5 +1,7 @@
 import 'package:enfr/models/correction.dart';
 import 'package:enfr/models/journal_entry.dart';
+import 'package:enfr/services/ai_settings_service.dart'
+    show MissingApiKeyException;
 import 'package:enfr/services/correction_service.dart';
 import 'package:enfr/services/journal_service.dart';
 import 'package:flutter/material.dart';
@@ -92,7 +94,7 @@ class _JournalEntryPageState extends State<JournalEntryPage> {
     } on MissingApiKeyException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Add your Mistral API key in Settings first')));
+          content: Text('Add your OpenRouter API key in Settings first')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

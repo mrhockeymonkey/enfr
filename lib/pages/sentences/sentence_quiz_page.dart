@@ -4,7 +4,7 @@ import 'package:enfr/models/practice_sentence.dart';
 import 'package:enfr/pages/sentences/lesson_picker_page.dart';
 import 'package:enfr/pages/sentences/widgets/lesson_sheet.dart';
 import 'package:enfr/pages/sentences/widgets/sentence_card.dart';
-import 'package:enfr/services/correction_service.dart'
+import 'package:enfr/services/ai_settings_service.dart'
     show MissingApiKeyException;
 import 'package:enfr/services/sentence_generator_service.dart';
 import 'package:enfr/widgets/question_switcher.dart';
@@ -62,7 +62,7 @@ class _SentenceQuizPageState extends State<SentenceQuizPage> {
     try {
       sentences = await SentenceGeneratorService.generate(lesson);
     } on MissingApiKeyException {
-      error = 'Add your Mistral API key in Settings first';
+      error = 'Add your OpenRouter API key in Settings first';
     } catch (e) {
       error = "Couldn't get sentences: $e";
     }
