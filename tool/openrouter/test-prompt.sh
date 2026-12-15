@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Send a prompt to the Mistral API and print the reply.
-# Usage: tool/mistral/test-prompt.sh   (needs curl and jq)
+# Send a prompt to OpenRouter and print the reply.
+# Usage: tool/openrouter/test-prompt.sh   (needs curl and jq)
 set -euo pipefail
 
 # Request body, minus the messages.
-# https://docs.mistral.ai/api/endpoint/chat
+# https://openrouter.ai/docs/api/reference/overview
 OPTIONS='{
-  "model": "mistral-small-2603",
+  "model": "mistralai/mistral-small-2603",
   "temperature": 0.3,
-  "reasoning_effort": "none",
+  "reasoning": {
+    "effort": "none"
+  },
   "response_format": {
     "type": "json_object"
   }
@@ -44,12 +46,12 @@ You must output a JSON object as per the example below:
 EOF
 )
 
-API_KEY=$(jq -er .MISTRAL_API_KEY "$(dirname "$0")/../../dev_keys.json")
+API_KEY=$(jq -er .OPENROUTER_API_KEY "$(dirname "$0")/../../dev_keys.json")
 
 BODY=$(jq -n --argjson options "$OPTIONS" --arg prompt "$PROMPT" \
   '$options + {messages: [{role: "user", content: $prompt}]}')
 
-RESPONSE=$(curl -sS --fail-with-body https://api.mistral.ai/v1/chat/completions \
+RESPONSE=$(curl -sS --fail-with-body https://openrouter.ai/api/v1/chat/completions \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d "$BODY") || { echo "$RESPONSE" >&2; exit 1; }

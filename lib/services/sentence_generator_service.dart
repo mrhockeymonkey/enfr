@@ -1,20 +1,16 @@
 import 'dart:math';
 
+import 'package:enfr/constants/ai_models.dart';
 import 'package:enfr/constants/prompts.dart';
 import 'package:enfr/constants/topics.dart';
 import 'package:enfr/data/prompt_repository.dart';
 import 'package:enfr/models/lesson.dart';
 import 'package:enfr/models/practice_sentence.dart';
-import 'package:enfr/services/api_key_service.dart';
-import 'package:enfr/services/correction_service.dart'
-    show MissingApiKeyException;
+import 'package:enfr/services/ai_settings_service.dart';
+import 'package:enfr/services/open_router_client.dart';
 import 'package:enfr/services/sentence_parser.dart';
-import 'package:mistralai_dart/mistralai_dart.dart';
 
 class SentenceGeneratorService {
-  /// Fixed, so the model chosen in Settings does not apply here.
-  static const _model = 'mistral-small-2603';
-
   /// Fills [template] for [lesson], with a random topic and one of the lesson's
   /// expressions so that each request asks for something different.
   static String buildPrompt(String template, Lesson lesson, {Random? random}) {
@@ -23,7 +19,7 @@ class SentenceGeneratorService {
     final rule = lesson.expressions.isEmpty
         ? ''
         : 'In the first sentence, the French must use '
-            '"${pick(lesson.expressions)}". ';
+              '"${pick(lesson.expressions)}". ';
     // The lesson goes in last, so its text is never searched for placeholders.
     return template
         .replaceFirst(kSentencesPromptTopicPlaceholder, pick(kSentenceTopics))
@@ -32,28 +28,23 @@ class SentenceGeneratorService {
   }
 
   static Future<List<PracticeSentence>> generate(Lesson lesson) async {
-    final key = await ApiKeyService.loadKey();
-    if (key == null || key.isEmpty) {
-      throw const MissingApiKeyException();
-    }
+    final key = await AiSettingsService.requireKey();
     final prompt = buildPrompt(PromptRepository.sentencesPrompt, lesson);
 
-    final client = MistralClient.withApiKey(key);
-    final ChatCompletionResponse response;
+    final client = OpenRouterClient();
     try {
-      response = await client.chat.create(
-        request: ChatCompletionRequest(
-          model: _model,
+      return parseSentences(
+        await client.chat(
+          apiKey: key,
+          // Fixed, so the model chosen in Settings does not apply here.
+          model: AiModels.sentenceModel,
           temperature: 0.3,
-          reasoningEffort: ReasoningEffort.none,
-          responseFormat: ResponseFormat.jsonObject,
+          jsonMode: true,
           messages: [ChatMessage.user(prompt)],
         ),
       );
     } finally {
       client.close();
     }
-
-    return parseSentences(response.text ?? '');
   }
 }
